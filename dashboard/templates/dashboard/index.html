@@ -1,1003 +1,1724 @@
-{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cap-and-Trade Emissions Monitoring System</title>
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<title>Cap-and-Trade Emissions Monitoring</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
-  :root {
-    --bg: #0a0f1e;
-    --surface: #111827;
-    --surface2: #1a2235;
-    --border: #1e2d45;
-    --accent-green: #00e5a0;
-    --accent-blue: #3b82f6;
-    --accent-red: #ef4444;
-    --accent-yellow: #f59e0b;
-    --text: #e2e8f0;
-    --text-muted: #64748b;
-    --text-dim: #94a3b8;
-    --pass: #00e5a0;
-    --fail: #ef4444;
-  }
-
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-
-  body {
-    font-family: 'DM Sans', sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-  }
-
-  /* ── HEADER ── */
-  .header {
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    padding: 0 24px;
-    height: 60px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    position: sticky;
-    top: 0;
-    z-index: 100;
-  }
-
-  .header-left {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-  }
-
-  .logo-dot {
-    width: 10px; height: 10px;
-    border-radius: 50%;
-    background: var(--accent-green);
-    box-shadow: 0 0 10px var(--accent-green);
-    animation: pulse 2s infinite;
-  }
-
-  @keyframes pulse {
-    0%,100% { opacity:1; } 50% { opacity:0.4; }
-  }
-
-  .header-title {
-    font-family: 'Space Mono', monospace;
-    font-size: 13px;
-    letter-spacing: 0.08em;
-    color: var(--text);
-    text-transform: uppercase;
-  }
-
-  .header-right {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    font-size: 13px;
-    color: var(--text-dim);
-    font-family: 'Space Mono', monospace;
-  }
-
-  .live-badge {
-    background: rgba(0,229,160,0.12);
-    border: 1px solid rgba(0,229,160,0.3);
-    color: var(--accent-green);
-    font-size: 11px;
-    padding: 3px 10px;
-    border-radius: 20px;
-    letter-spacing: 0.1em;
-    font-family: 'Space Mono', monospace;
-  }
-
-  /* ── TICKER ── */
-  .ticker {
-    background: var(--surface2);
-    border-bottom: 1px solid var(--border);
-    padding: 8px 24px;
-    display: flex;
-    gap: 40px;
-    overflow-x: auto;
-    font-family: 'Space Mono', monospace;
-    font-size: 12px;
-    scrollbar-width: none;
-  }
-
-  .ticker::-webkit-scrollbar { display: none; }
-
-  .ticker-item { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-  .ticker-label { color: var(--text-muted); }
-  .ticker-val { color: var(--text); font-weight: 700; }
-  .ticker-up { color: var(--accent-green); }
-  .ticker-down { color: var(--accent-red); }
-  .ticker-div { width: 1px; height: 16px; background: var(--border); }
-
-  /* ── LAYOUT ── */
-  .main {
-    padding: 20px 24px;
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 20px;
-    max-width: 1600px;
-    margin: 0 auto;
-  }
-
-  /* ── TOP ROW: KPI CARDS ── */
-  .kpi-row {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 14px;
-  }
-
-  .kpi-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 18px 20px;
-    position: relative;
-    overflow: hidden;
-    transition: border-color 0.2s;
-  }
-
-  .kpi-card:hover { border-color: var(--accent-blue); }
-  .kpi-card::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 2px;
-  }
-  .kpi-card.green::before { background: var(--accent-green); }
-  .kpi-card.blue::before { background: var(--accent-blue); }
-  .kpi-card.yellow::before { background: var(--accent-yellow); }
-  .kpi-card.red::before { background: var(--accent-red); }
-
-  .kpi-label {
-    font-size: 11px;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    font-family: 'Space Mono', monospace;
-    margin-bottom: 8px;
-  }
-
-  .kpi-val {
-    font-size: 28px;
-    font-weight: 700;
-    color: var(--text);
-    line-height: 1;
-    margin-bottom: 6px;
-  }
-
-  .kpi-val span { font-size: 14px; color: var(--text-muted); }
-
-  .kpi-sub {
-    font-size: 12px;
-    color: var(--text-dim);
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .badge-ok {
-    background: rgba(0,229,160,0.15);
-    color: var(--accent-green);
-    font-size: 10px;
-    padding: 2px 8px;
-    border-radius: 10px;
-    font-family: 'Space Mono', monospace;
-  }
-
-  .badge-warn {
-    background: rgba(245,158,11,0.15);
-    color: var(--accent-yellow);
-    font-size: 10px;
-    padding: 2px 8px;
-    border-radius: 10px;
-  }
-
-  /* ── SECTION GRID ── */
-  .section-grid {
-    display: grid;
-    grid-template-columns: 2fr 1fr 1fr;
-    gap: 14px;
-  }
-
-  .section-grid-2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 14px;
-  }
-
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 20px;
-  }
-
-  .card-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 18px;
-  }
-
-  .card-title {
-    font-size: 12px;
-    font-family: 'Space Mono', monospace;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--text-dim);
-  }
-
-  .card-title-dot {
-    width: 8px; height: 8px;
-    border-radius: 50%;
-    display: inline-block;
-    margin-right: 8px;
-  }
-
-  /* ── CHART ── */
-  .chart-container {
-    position: relative;
-    height: 200px;
-  }
-
-  /* ── INPUT DATA ── */
-  .data-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--border);
-  }
-  .data-row:last-child { border-bottom: none; }
-
-  .data-label {
-    font-size: 12px;
-    color: var(--text-muted);
-    font-family: 'Space Mono', monospace;
-  }
-
-  .data-val {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text);
-    font-family: 'Space Mono', monospace;
-  }
-
-  /* ── CARBON TRADING ── */
-  .price-big {
-    font-size: 38px;
-    font-weight: 700;
-    font-family: 'Space Mono', monospace;
-    color: var(--text);
-    line-height: 1;
-  }
-
-  .price-unit {
-    font-size: 13px;
-    color: var(--text-muted);
-    margin-bottom: 4px;
-  }
-
-  .price-change {
-    color: var(--accent-green);
-    font-size: 13px;
-    font-family: 'Space Mono', monospace;
-    margin-bottom: 14px;
-  }
-
-  .progress-bar-wrap {
-    background: var(--surface2);
-    border-radius: 4px;
-    height: 6px;
-    overflow: hidden;
-    margin-bottom: 6px;
-  }
-
-  .progress-bar-fill {
-    height: 100%;
-    border-radius: 4px;
-    background: linear-gradient(90deg, var(--accent-blue), var(--accent-green));
-  }
-
-  .progress-labels {
-    display: flex;
-    justify-content: space-between;
-    font-size: 10px;
-    color: var(--text-muted);
-    font-family: 'Space Mono', monospace;
-    margin-bottom: 14px;
-  }
-
-  .sell-btn {
-    width: 100%;
-    padding: 11px;
-    background: var(--accent-blue);
-    border: none;
-    border-radius: 8px;
-    color: #fff;
-    font-weight: 600;
-    font-size: 13px;
-    cursor: pointer;
-    letter-spacing: 0.05em;
-    transition: background 0.2s, transform 0.1s;
-    font-family: 'DM Sans', sans-serif;
-  }
-
-  .sell-btn:hover { background: #2563eb; transform: translateY(-1px); }
-  .sell-btn:active { transform: translateY(0); }
-
-  .trade-info {
-    margin-top: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .trade-info-row {
-    display: flex;
-    justify-content: space-between;
-    font-size: 11px;
-    color: var(--text-muted);
-    font-family: 'Space Mono', monospace;
-  }
-
-  .trade-info-val { color: var(--text-dim); }
-
-  /* ── COMPLIANCE ── */
-  .company-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 9px 0;
-    border-bottom: 1px solid var(--border);
-    gap: 10px;
-  }
-
-  .company-row:last-child { border-bottom: none; }
-
-  .company-name { font-size: 12px; color: var(--text); flex: 1; }
-
-  .status-badge {
-    font-size: 10px;
-    font-family: 'Space Mono', monospace;
-    font-weight: 700;
-    padding: 3px 10px;
-    border-radius: 6px;
-    letter-spacing: 0.05em;
-  }
-
-  .status-pass {
-    background: rgba(0,229,160,0.15);
-    color: var(--pass);
-    border: 1px solid rgba(0,229,160,0.3);
-  }
-
-  .status-fail {
-    background: rgba(239,68,68,0.15);
-    color: var(--fail);
-    border: 1px solid rgba(239,68,68,0.3);
-  }
-
-  /* Donut */
-  .donut-wrap {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    margin-top: 14px;
-  }
-
-  .donut-chart {
-    width: 80px; height: 80px;
-    border-radius: 50%;
-    background: conic-gradient(var(--accent-green) 0% 74%, var(--accent-red) 74% 100%);
-    position: relative;
-    flex-shrink: 0;
-  }
-
-  .donut-hole {
-    position: absolute;
-    inset: 16px;
-    background: var(--surface);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: 'Space Mono', monospace;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--accent-green);
-  }
-
-  .donut-legend { font-size: 12px; color: var(--text-muted); }
-  .donut-legend div { margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
-  .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-
-  /* ── OPERATING VARIABLES ── */
-  .op-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-
-  .op-item {
-    background: var(--surface2);
-    border-radius: 8px;
-    padding: 12px;
-  }
-
-  .op-item-label {
-    font-size: 10px;
-    color: var(--text-muted);
-    font-family: 'Space Mono', monospace;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    margin-bottom: 4px;
-  }
-
-  .op-item-val {
-    font-size: 16px;
-    font-weight: 700;
-    font-family: 'Space Mono', monospace;
-    color: var(--text);
-  }
-
-  .op-item-unit {
-    font-size: 10px;
-    color: var(--text-muted);
-    margin-left: 3px;
-  }
-
-  /* ── PERFORMANCE VARS ── */
-  .perf-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 11px 0;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .perf-row:last-child { border-bottom: none; }
-
-  .perf-icon { font-size: 18px; width: 28px; text-align: center; }
-
-  .perf-info { flex: 1; }
-  .perf-name { font-size: 12px; color: var(--text-dim); margin-bottom: 2px; }
-  .perf-val { font-size: 14px; font-weight: 600; color: var(--text); font-family: 'Space Mono', monospace; }
-
-  .perf-tag {
-    font-size: 10px;
-    padding: 2px 8px;
-    border-radius: 6px;
-    font-family: 'Space Mono', monospace;
-  }
-
-  /* ── OUTPUT ── */
-  .output-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-bottom: 14px;
-  }
-
-  .output-item {
-    background: var(--surface2);
-    border-radius: 8px;
-    padding: 14px;
-  }
-
-  .output-label {
-    font-size: 10px;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
-    font-family: 'Space Mono', monospace;
-    margin-bottom: 6px;
-  }
-
-  .output-val {
-    font-size: 18px;
-    font-weight: 700;
-    font-family: 'Space Mono', monospace;
-    color: var(--text);
-  }
-
-  .output-unit {
-    font-size: 10px;
-    color: var(--text-muted);
-    margin-left: 3px;
-  }
-
-  .output-sub {
-    font-size: 11px;
-    margin-top: 4px;
-  }
-
-  .output-sub.positive { color: var(--accent-green); }
-  .output-sub.negative { color: var(--accent-red); }
-
-  /* ── FOOTER TICKER ── */
-  .footer-ticker {
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    padding: 10px 24px;
-    display: flex;
-    gap: 40px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    font-family: 'Space Mono', monospace;
-    font-size: 11px;
-  }
-
-  .footer-ticker::-webkit-scrollbar { display: none; }
-  .footer-ticker .ticker-item { gap: 6px; }
-
-  /* ── RESPONSIVE ── */
-  @media (max-width: 1100px) {
-    .section-grid { grid-template-columns: 1fr 1fr; }
-    .section-grid-2 { grid-template-columns: 1fr 1fr; }
-    .kpi-row { grid-template-columns: repeat(2, 1fr); }
-  }
-
-  @media (max-width: 680px) {
-    .section-grid { grid-template-columns: 1fr; }
-    .section-grid-2 { grid-template-columns: 1fr; }
-    .kpi-row { grid-template-columns: 1fr 1fr; }
-    .main { padding: 12px; }
-    .op-grid { grid-template-columns: 1fr 1fr; }
-    .output-grid { grid-template-columns: 1fr 1fr; }
-  }
+:root {
+  --bg: #060b14;
+  --surface: #0d1520;
+  --surface2: #111e2e;
+  --surface3: #162233;
+  --border: #1c2d42;
+  --border2: #243650;
+  --green: #00ffa3;
+  --green-dim: rgba(0,255,163,0.12);
+  --green-glow: rgba(0,255,163,0.25);
+  --blue: #3b9eff;
+  --blue-dim: rgba(59,158,255,0.12);
+  --red: #ff4d6d;
+  --red-dim: rgba(255,77,109,0.12);
+  --amber: #ffb347;
+  --amber-dim: rgba(255,179,71,0.12);
+  --cyan: #00d4ff;
+  --text: #dce8f5;
+  --text-muted: #4a6580;
+  --text-dim: #7a9ab8;
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'Syne', sans-serif;
+  --radius: 10px;
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Scanline overlay */
+body::before {
+  content:'';
+  position:fixed;
+  inset:0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.04) 2px, rgba(0,0,0,0.04) 4px);
+  pointer-events:none;
+  z-index:9999;
+}
+
+/* ═══ HEADER ═══ */
+.header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 28px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  backdrop-filter: blur(10px);
+}
+
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-icon {
+  width: 32px; height: 32px;
+  border: 1.5px solid var(--green);
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+  box-shadow: 0 0 12px var(--green-glow);
+  animation: iconPulse 3s ease-in-out infinite;
+}
+
+@keyframes iconPulse {
+  0%,100% { box-shadow: 0 0 12px var(--green-glow); }
+  50% { box-shadow: 0 0 24px var(--green-glow), 0 0 40px rgba(0,255,163,0.1); }
+}
+
+.brand-name {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.brand-sub {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+}
+
+/* NAV */
+.nav {
+  display: flex;
+  gap: 4px;
+}
+
+.nav-btn {
+  background: none;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 6px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.nav-btn:hover { color: var(--text-dim); border-color: var(--border2); }
+.nav-btn.active {
+  color: var(--green);
+  border-color: rgba(0,255,163,0.35);
+  background: var(--green-dim);
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.live-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: blink 1.4s ease-in-out infinite;
+}
+@keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.2;} }
+
+#header-clock {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.reset-btn {
+  background: var(--red-dim);
+  border: 1px solid rgba(255,77,109,0.3);
+  color: var(--red);
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  letter-spacing: 0.06em;
+  transition: all 0.2s;
+}
+.reset-btn:hover { background: rgba(255,77,109,0.2); }
+
+/* ═══ TICKER ═══ */
+.ticker-bar {
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 28px;
+  display: flex;
+  gap: 0;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 11px;
+  white-space: nowrap;
+  position: relative;
+}
+
+.ticker-scroll {
+  display: flex;
+  gap: 40px;
+  animation: tickerMove 30s linear infinite;
+}
+
+@keyframes tickerMove {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.t-item { display: flex; align-items: center; gap: 8px; }
+.t-label { color: var(--text-muted); }
+.t-val { color: var(--text); font-weight: 600; }
+.t-up { color: var(--green); }
+.t-down { color: var(--red); }
+.t-sep { color: var(--border2); padding: 0 6px; }
+
+/* ═══ PAGES ═══ */
+.page { display: none; padding: 24px 28px; max-width: 1600px; margin: 0 auto; }
+.page.active { display: block; animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(8px);} to{opacity:1;transform:translateY(0);} }
+
+/* ═══ GRID HELPERS ═══ */
+.grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 20px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 20px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2,1fr); gap: 14px; margin-bottom: 20px; }
+.grid-chart { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; margin-bottom: 20px; }
+.grid-compliance { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+
+/* ═══ CARD ═══ */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+.card:hover { border-color: var(--border2); }
+
+.card-accent {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+}
+.card-accent.green { background: linear-gradient(90deg, var(--green), transparent); }
+.card-accent.blue  { background: linear-gradient(90deg, var(--blue), transparent); }
+.card-accent.red   { background: linear-gradient(90deg, var(--red), transparent); }
+.card-accent.amber { background: linear-gradient(90deg, var(--amber), transparent); }
+.card-accent.cyan  { background: linear-gradient(90deg, var(--cyan), transparent); }
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.card-title {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ctag {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+/* ═══ KPI CARDS ═══ */
+.kpi-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.kpi-value {
+  font-family: var(--mono);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  margin-bottom: 8px;
+  transition: color 0.3s;
+}
+
+.kpi-unit {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-muted);
+  margin-left: 4px;
+}
+
+.kpi-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  letter-spacing: 0.05em;
+}
+.badge-green { background: var(--green-dim); color: var(--green); border: 1px solid rgba(0,255,163,0.2); }
+.badge-red   { background: var(--red-dim);   color: var(--red);   border: 1px solid rgba(255,77,109,0.2); }
+.badge-amber { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(255,179,71,0.2); }
+.badge-blue  { background: var(--blue-dim);  color: var(--blue);  border: 1px solid rgba(59,158,255,0.2); }
+
+/* ═══ DATA ROWS ═══ */
+.data-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+}
+.data-row:last-child { border-bottom: none; }
+.data-lbl { font-family: var(--mono); font-size: 11px; color: var(--text-muted); }
+.data-val { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--text); }
+
+/* ═══ PROGRESS BAR ═══ */
+.prog-wrap {
+  background: var(--surface3);
+  border-radius: 4px;
+  height: 5px;
+  overflow: hidden;
+  margin: 10px 0 5px;
+}
+.prog-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.5s ease;
+}
+.prog-green { background: linear-gradient(90deg, var(--green), var(--cyan)); }
+.prog-red   { background: linear-gradient(90deg, var(--amber), var(--red)); }
+.prog-labels {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+/* ═══ COMPANY TABLE ═══ */
+.company-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.company-row:last-child { border-bottom: none; }
+.company-name { flex: 1; font-size: 12px; color: var(--text); }
+.company-emissions { font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
+
+.status-pill {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 5px;
+  letter-spacing: 0.08em;
+  min-width: 44px;
+  text-align: center;
+}
+.pill-pass { background: var(--green-dim); color: var(--green); border: 1px solid rgba(0,255,163,0.25); }
+.pill-fail { background: var(--red-dim);   color: var(--red);   border: 1px solid rgba(255,77,109,0.25); }
+
+/* Donut */
+.donut-wrap { display: flex; align-items: center; gap: 18px; margin-top: 14px; }
+.donut-canvas-wrap { position: relative; width: 90px; height: 90px; flex-shrink: 0; }
+.donut-canvas-wrap canvas { width: 100% !important; height: 100% !important; }
+.donut-label {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  font-family: var(--mono);
+}
+.donut-pct { font-size: 16px; font-weight: 700; color: var(--green); }
+.donut-sub { font-size: 8px; color: var(--text-muted); letter-spacing: 0.06em; }
+.legend { font-size: 11px; color: var(--text-dim); }
+.legend div { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.leg-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+/* ═══ TRADING PANEL ═══ */
+.price-unit-lbl { font-family: var(--mono); font-size: 10px; color: var(--text-muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.08em; }
+.price-big { font-family: var(--mono); font-size: 42px; font-weight: 700; color: var(--text); line-height: 1; }
+.price-change { font-family: var(--mono); font-size: 12px; margin: 6px 0 14px; }
+
+.trade-btn {
+  width: 100%;
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.btn-sell { background: var(--blue); color: #fff; }
+.btn-sell:hover { background: #2b8ae8; transform: translateY(-1px); }
+.btn-sell:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+.btn-buy { background: var(--green-dim); color: var(--green); border: 1px solid rgba(0,255,163,0.3); }
+.btn-buy:hover { background: rgba(0,255,163,0.2); }
+
+.trade-log {
+  margin-top: 12px;
+  max-height: 120px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border2) transparent;
+}
+.trade-log-item {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+}
+.trade-log-item:last-child { border-bottom: none; }
+.tlog-pos { color: var(--green); }
+.tlog-neg { color: var(--red); }
+
+/* ═══ PERF ROWS ═══ */
+.perf-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+}
+.perf-row:last-child { border-bottom: none; }
+.perf-icon { font-size: 20px; width: 30px; text-align: center; }
+.perf-info { flex: 1; }
+.perf-name { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; font-family: var(--mono); }
+.perf-val { font-family: var(--mono); font-size: 15px; font-weight: 600; }
+
+/* ═══ OUTPUT GRID ═══ */
+.output-item {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+}
+.output-lbl { font-family: var(--mono); font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+.output-val { font-family: var(--mono); font-size: 20px; font-weight: 700; }
+.output-sub { font-family: var(--mono); font-size: 10px; margin-top: 4px; }
+
+/* ═══ INPUTS PAGE ═══ */
+.section-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.input-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.input-group { display: flex; flex-direction: column; gap: 6px; }
+.input-group label {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.inp {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 7px;
+  padding: 10px 14px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  width: 100%;
+}
+.inp:focus {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(0,255,163,0.08);
+}
+.inp::-webkit-inner-spin-button { opacity: 0.4; }
+
+select.inp { cursor: pointer; }
+select.inp option { background: var(--surface); }
+
+.inp-unit {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+/* Companies table in settings */
+.companies-table { width: 100%; border-collapse: collapse; }
+.companies-table th {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.companies-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.companies-table tr:last-child td { border-bottom: none; }
+.companies-table .inp { padding: 6px 10px; font-size: 12px; }
+
+.apply-btn {
+  background: var(--green);
+  color: var(--bg);
+  border: none;
+  border-radius: 8px;
+  padding: 12px 28px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-top: 8px;
+}
+.apply-btn:hover { background: #00e090; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,255,163,0.3); }
+
+.info-box {
+  background: var(--blue-dim);
+  border: 1px solid rgba(59,158,255,0.2);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--blue);
+  margin-bottom: 20px;
+  line-height: 1.6;
+}
+
+/* ═══ REPORTS PAGE ═══ */
+.report-card { margin-bottom: 14px; }
+.report-stat-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; }
+.report-stat {
+  background: var(--surface2);
+  border-radius: 8px;
+  padding: 12px;
+}
+.report-stat-lbl { font-family: var(--mono); font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 5px; }
+.report-stat-val { font-family: var(--mono); font-size: 18px; font-weight: 700; }
+
+/* ═══ NOTIFICATION TOAST ═══ */
+#toast {
+  position: fixed;
+  bottom: 28px; right: 28px;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 14px 20px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 9998;
+  transform: translateY(80px);
+  opacity: 0;
+  transition: all 0.3s ease;
+  max-width: 340px;
+}
+#toast.show { transform: translateY(0); opacity: 1; }
+#toast .toast-icon { font-size: 16px; }
+
+/* ═══ CHART CONTAINERS ═══ */
+.chart-wrap { position: relative; height: 210px; }
+
+/* ═══ RESPONSIVE ═══ */
+@media (max-width: 1100px) {
+  .grid-4 { grid-template-columns: repeat(2,1fr); }
+  .grid-3 { grid-template-columns: repeat(2,1fr); }
+  .grid-chart { grid-template-columns: 1fr; }
+  .grid-compliance { grid-template-columns: 1fr; }
+  .input-grid { grid-template-columns: repeat(2,1fr); }
+}
+@media (max-width: 680px) {
+  .grid-4,.grid-3,.grid-2 { grid-template-columns: 1fr; }
+  .nav { display: none; }
+  .input-grid { grid-template-columns: 1fr; }
+  .page { padding: 16px; }
+}
 </style>
 </head>
 <body>
 
 <!-- HEADER -->
 <header class="header">
-  <div class="header-left">
-    <div class="logo-dot"></div>
-    <span class="header-title">Cap-and-Trade Emissions Monitoring System</span>
+  <div class="header-brand">
+    <div class="brand-icon">🌿</div>
+    <div>
+      <div class="brand-name">Emissions Monitor</div>
+      <div class="brand-sub">Cap-and-Trade System v2.0</div>
+    </div>
   </div>
+  <nav class="nav" id="mainNav">
+    <button class="nav-btn active" data-page="dashboard">Dashboard</button>
+    <button class="nav-btn" data-page="trading">Trading</button>
+    <button class="nav-btn" data-page="compliance">Compliance</button>
+    <button class="nav-btn" data-page="inputs">⚙ Configure</button>
+    <button class="nav-btn" data-page="reports">Reports</button>
+  </nav>
   <div class="header-right">
-    <span class="live-badge">● LIVE</span>
-    <span id="clock"></span>
+    <div class="live-dot"></div>
+    <span id="header-clock"></span>
+    <button class="reset-btn" onclick="resetToDefaults()">↺ Reset</button>
   </div>
 </header>
 
-<!-- TOP TICKER -->
-<div class="ticker">
-  <div class="ticker-item">
-    <span class="ticker-label">CARBON PRICE</span>
-    <span class="ticker-val">$34.50</span>
-    <span class="ticker-up">▲ +$1.20</span>
-  </div>
-  <div class="ticker-div"></div>
-  <div class="ticker-item">
-    <span class="ticker-label">CURRENT EMISSIONS</span>
-    <span class="ticker-val">420,350</span>
-    <span class="ticker-label">tons CO₂/yr</span>
-  </div>
-  <div class="ticker-div"></div>
-  <div class="ticker-item">
-    <span class="ticker-label">CAP LIMIT</span>
-    <span class="ticker-val">500,000</span>
-    <span class="ticker-label">tons CO₂/yr</span>
-  </div>
-  <div class="ticker-div"></div>
-  <div class="ticker-item">
-    <span class="ticker-label">COMPLIANCE</span>
-    <span class="ticker-val">74%</span>
-    <span class="ticker-label">of companies</span>
-  </div>
-  <div class="ticker-div"></div>
-  <div class="ticker-item">
-    <span class="ticker-label">EMISSION REDUCTION</span>
-    <span class="ticker-up">↓ 16.2%</span>
-  </div>
-  <div class="ticker-div"></div>
-  <div class="ticker-item">
-    <span class="ticker-label">ECONOMIC SAVINGS</span>
-    <span class="ticker-val">$4.25M</span>
-  </div>
+<!-- TICKER -->
+<div class="ticker-bar">
+  <div class="ticker-scroll" id="tickerContent"></div>
 </div>
 
-<!-- MAIN CONTENT -->
-<div class="main">
+<!-- TOAST -->
+<div id="toast"><span class="toast-icon" id="toastIcon">✓</span><span id="toastMsg"></span></div>
+
+<!-- ═══════════════════════════ PAGE: DASHBOARD ═══════════════════════════ -->
+<div class="page active" id="page-dashboard">
 
   <!-- KPI Row -->
-  <div class="kpi-row">
-    <div class="kpi-card green">
+  <div class="grid-4">
+    <div class="card">
+      <div class="card-accent green"></div>
       <div class="kpi-label">Current Emissions</div>
-      <div class="kpi-val">420,350 <span>tons CO₂/yr</span></div>
-      <div class="kpi-sub"><span class="badge-ok">Under Cap Limit</span></div>
+      <div class="kpi-value" id="kpi-emissions" style="color:var(--green)">—</div>
+      <div id="kpi-emissions-badge"></div>
     </div>
-    <div class="kpi-card blue">
+    <div class="card">
+      <div class="card-accent blue"></div>
       <div class="kpi-label">Carbon Price</div>
-      <div class="kpi-val">$34.50 <span>/ton CO₂</span></div>
-      <div class="kpi-sub" style="color:var(--accent-green)">▲ +$1.20 Yesterday</div>
+      <div class="kpi-value" id="kpi-price" style="color:var(--blue)">—</div>
+      <div id="kpi-price-change"></div>
     </div>
-    <div class="kpi-card yellow">
+    <div class="card">
+      <div class="card-accent amber"></div>
       <div class="kpi-label">Compliance Rate</div>
-      <div class="kpi-val">74<span>%</span></div>
-      <div class="kpi-sub">148 pass &nbsp;·&nbsp; 52 fail</div>
+      <div class="kpi-value" id="kpi-compliance" style="color:var(--amber)">—</div>
+      <div id="kpi-compliance-badge"></div>
     </div>
-    <div class="kpi-card red">
+    <div class="card">
+      <div class="card-accent red"></div>
       <div class="kpi-label">Fines & Penalties</div>
-      <div class="kpi-val">$120K <span>total</span></div>
-      <div class="kpi-sub"><span class="badge-warn">3 Companies Non-Compliant</span></div>
+      <div class="kpi-value" id="kpi-fines" style="color:var(--red)">—</div>
+      <div id="kpi-fines-badge"></div>
     </div>
   </div>
 
-  <!-- Chart + Input Data + Carbon Trading -->
-  <div class="section-grid">
-
-    <!-- CHART -->
+  <!-- Chart + Input Summary -->
+  <div class="grid-chart">
     <div class="card">
+      <div class="card-accent blue"></div>
       <div class="card-header">
-        <div class="card-title">
-          <span class="card-title-dot" style="background:var(--accent-blue)"></span>
-          Total Emissions vs Cap
-        </div>
-        <select style="background:var(--surface2);border:1px solid var(--border);color:var(--text-dim);padding:4px 8px;border-radius:6px;font-size:11px;outline:none;font-family:'Space Mono',monospace;">
-          <option>2024</option>
+        <div class="card-title"><span class="ctag" style="background:var(--blue)"></span> Total Emissions vs Cap Limit</div>
+        <select class="inp" id="chartPeriod" style="width:100px;padding:4px 8px;font-size:10px;" onchange="renderEmissionsChart()">
+          <option value="quarterly">Quarterly</option>
+          <option value="monthly">Monthly</option>
         </select>
       </div>
-      <div class="chart-container">
-        <canvas id="emissionsChart"></canvas>
-      </div>
+      <div class="chart-wrap"><canvas id="emissionsChart"></canvas></div>
     </div>
-
-    <!-- INPUT DATA -->
     <div class="card">
+      <div class="card-accent green"></div>
       <div class="card-header">
-        <div class="card-title">
-          <span class="card-title-dot" style="background:var(--accent-green)"></span>
-          A) Input Data
-        </div>
+        <div class="card-title"><span class="ctag" style="background:var(--green)"></span> A) Input Summary</div>
       </div>
-      <div class="data-row">
-        <span class="data-label">Emission Vol.</span>
-        <span class="data-val">{{ emission_volume|floatformat:0 }} <span style="color:var(--text-muted);font-size:10px">t/day</span></span>
-      </div>
-      <div class="data-row">
-        <span class="data-label">Emission Rate</span>
-        <span class="data-val">{{ emission_rate }} <span style="color:var(--text-muted);font-size:10px">t/hr</span></span>
-      </div>
-      <div class="data-row">
-        <span class="data-label">Allowances</span>
-        <span class="data-val">{{ initial_allowances|floatformat:0 }} <span style="color:var(--text-muted);font-size:10px">permits</span></span>
-      </div>
-      <div class="data-row">
-        <span class="data-label">Type / Source</span>
-        <span class="data-val" style="font-size:11px">Gas (CO₂/GHG)</span>
-      </div>
-      <div class="data-row">
-        <span class="data-label">Companies</span>
-        <span class="data-val">{{ participating_companies }}</span>
-      </div>
-      <div class="data-row">
-        <span class="data-label">Sources</span>
-        <span class="data-val" style="font-size:10px">Ind. / Transport</span>
-      </div>
-    </div>
-
-    <!-- CARBON TRADING -->
-    <div class="card">
-      <div class="card-header">
-        <div class="card-title">
-          <span class="card-title-dot" style="background:var(--accent-yellow)"></span>
-          Carbon Trading
-        </div>
-      </div>
-      <div class="price-unit">Market Price / ton CO₂</div>
-      <div class="price-big">${{ carbon_price }}</div>
-      <div class="price-change">▲ +${{ price_change }} Yesterday</div>
-      <div class="progress-bar-wrap">
-        <div class="progress-bar-fill" style="width: 48%"></div>
-      </div>
-      <div class="progress-labels">
-        <span>240,000</span>
-        <span>500,000 Permits Issued</span>
-      </div>
-      <button class="sell-btn" onclick="alert('Trade executed! 36,500 credits listed.')">Sell Credits</button>
-      <div class="trade-info">
-        <div class="trade-info-row">
-          <span>Cap Limit</span>
-          <span class="trade-info-val">500,000 tons CO₂/yr</span>
-        </div>
-        <div class="trade-info-row">
-          <span>Trading Volume</span>
-          <span class="trade-info-val">82,500 permits/day</span>
-        </div>
-        <div class="trade-info-row">
-          <span>Allowance Dist.</span>
-          <span class="trade-info-val">Auctioned</span>
-        </div>
-        <div class="trade-info-row">
-          <span>Compliance Period</span>
-          <span class="trade-info-val">Annual</span>
-        </div>
-      </div>
+      <div id="inputSummary"></div>
     </div>
   </div>
 
-  <!-- Operating Variables + Compliance + Performance + Output -->
-  <div class="section-grid-2">
-
-    <!-- B) OPERATING VARIABLES -->
+  <!-- Op Vars + Performance + Output -->
+  <div class="grid-3">
     <div class="card">
+      <div class="card-accent amber"></div>
       <div class="card-header">
-        <div class="card-title">
-          <span class="card-title-dot" style="background:var(--accent-yellow)"></span>
-          B) Operating Variables
-        </div>
+        <div class="card-title"><span class="ctag" style="background:var(--amber)"></span> B) Operating Variables</div>
       </div>
-      <div style="font-size:11px;color:var(--text-muted);font-family:'Space Mono',monospace;margin-bottom:10px;text-transform:uppercase;letter-spacing:0.06em;">1. Emission Stream</div>
-      <div class="op-grid" style="margin-bottom:14px;">
-        <div class="op-item">
-          <div class="op-item-label">CO₂ %</div>
-          <div class="op-item-val">{{ co2_percent }}<span class="op-item-unit">%</span></div>
-        </div>
-        <div class="op-item">
-          <div class="op-item-label">NOx</div>
-          <div class="op-item-val">{{ nox_ppm }}<span class="op-item-unit">ppm</span></div>
-        </div>
-        <div class="op-item">
-          <div class="op-item-label">SO₂</div>
-          <div class="op-item-val">{{ so2_ppm }}<span class="op-item-unit">ppm</span></div>
-        </div>
-        <div class="op-item">
-          <div class="op-item-label">Pressure</div>
-          <div class="op-item-val">{{ pressure_bar }}<span class="op-item-unit">bar</span></div>
-        </div>
+      <div id="opVarsSummary"></div>
+    </div>
+    <div class="card">
+      <div class="card-accent blue"></div>
+      <div class="card-header">
+        <div class="card-title"><span class="ctag" style="background:var(--blue)"></span> C) Performance Variables</div>
       </div>
-      <div style="font-size:11px;color:var(--text-muted);font-family:'Space Mono',monospace;margin-bottom:10px;text-transform:uppercase;letter-spacing:0.06em;">2. Policy / Market</div>
-      <div class="op-grid">
-        <div class="op-item">
-          <div class="op-item-label">Cap Limit</div>
-          <div class="op-item-val" style="font-size:13px">500K<span class="op-item-unit">t/yr</span></div>
+      <div id="perfVarsSummary"></div>
+    </div>
+    <div class="card">
+      <div class="card-accent red"></div>
+      <div class="card-header">
+        <div class="card-title"><span class="ctag" style="background:var(--red)"></span> D) Output</div>
+      </div>
+      <div class="grid-2" id="outputGrid" style="gap:10px;margin-bottom:0;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ PAGE: TRADING ═══════════════════════════ -->
+<div class="page" id="page-trading">
+  <div class="grid-3">
+    <!-- Main trading panel -->
+    <div class="card" style="grid-column: span 2;">
+      <div class="card-accent blue"></div>
+      <div class="card-header">
+        <div class="card-title"><span class="ctag" style="background:var(--blue)"></span> Carbon Credit Market</div>
+        <div id="trading-status-badge"></div>
+      </div>
+      <div class="grid-2" style="gap:20px;margin-bottom:0;">
+        <div>
+          <div class="price-unit-lbl">Live Market Price / ton CO₂</div>
+          <div class="price-big" id="trading-price-big">—</div>
+          <div class="price-change" id="trading-price-change"></div>
+
+          <div class="prog-wrap">
+            <div class="prog-fill prog-green" id="trading-prog" style="width:0%"></div>
+          </div>
+          <div class="prog-labels">
+            <span id="trading-prog-left">—</span>
+            <span id="trading-prog-right">— Permits Issued</span>
+          </div>
+
+          <div class="input-group" style="margin-bottom:12px;">
+            <label>Credits to Sell</label>
+            <input class="inp" type="number" id="sellAmount" placeholder="Enter credits..." min="1">
+            <div class="inp-unit">1 credit = 1 ton CO₂ offset</div>
+          </div>
+          <button class="trade-btn btn-sell" id="sellBtn" onclick="executeSell()">⬆ Sell Credits</button>
+          <button class="trade-btn btn-buy" id="buyBtn" onclick="executeBuy()">⬇ Buy Credits</button>
+          <div id="trade-result" style="font-family:var(--mono);font-size:11px;margin-top:8px;min-height:18px;"></div>
         </div>
-        <div class="op-item">
-          <div class="op-item-label">Trade Vol.</div>
-          <div class="op-item-val" style="font-size:13px">82.5K<span class="op-item-unit">prm</span></div>
-        </div>
-        <div class="op-item">
-          <div class="op-item-label">Monitoring</div>
-          <div class="op-item-val" style="font-size:12px">{{ monitoring }}</div>
-        </div>
-        <div class="op-item">
-          <div class="op-item-label">Period</div>
-          <div class="op-item-val" style="font-size:12px">{{ compliance_period }}</div>
+        <div>
+          <div class="card-title" style="margin-bottom:12px;"><span class="ctag" style="background:var(--amber)"></span> Market Details</div>
+          <div id="tradingDetails"></div>
+          <div class="card-title" style="margin:14px 0 10px;"><span class="ctag" style="background:var(--cyan)"></span> Transaction Log</div>
+          <div class="trade-log" id="tradeLog"></div>
         </div>
       </div>
     </div>
-
-    <!-- COMPLIANCE STATUS -->
+    <!-- Market chart -->
     <div class="card">
+      <div class="card-accent cyan"></div>
       <div class="card-header">
-        <div class="card-title">
-          <span class="card-title-dot" style="background:var(--accent-blue)"></span>
-          Compliance Status
-        </div>
+        <div class="card-title"><span class="ctag" style="background:var(--cyan)"></span> Price History</div>
       </div>
-      {% for company in companies %}
-      <div class="company-row">
-        <span class="company-name">{{ company.name }}</span>
-        <span class="status-badge {% if company.status == 'PASS' %}status-pass{% else %}status-fail{% endif %}">
-          {{ company.status }}
-        </span>
-      </div>
-      {% endfor %}
-      <div class="donut-wrap">
-        <div class="donut-chart">
-          <div class="donut-hole">74%</div>
-        </div>
-        <div class="donut-legend">
-          <div><span class="legend-dot" style="background:var(--accent-green)"></span>{{ compliant_count }} Compliant</div>
-          <div><span class="legend-dot" style="background:var(--accent-red)"></span>{{ noncompliant_count }} Non-Compliant</div>
-        </div>
-      </div>
+      <div class="chart-wrap"><canvas id="priceChart"></canvas></div>
+      <div style="margin-top:16px;" id="marketStats"></div>
     </div>
+  </div>
+</div>
 
-    <!-- C) PERFORMANCE + D) OUTPUT stacked -->
+<!-- ═══════════════════════════ PAGE: COMPLIANCE ═══════════════════════════ -->
+<div class="page" id="page-compliance">
+  <div class="grid-compliance">
+    <!-- Company table -->
+    <div class="card">
+      <div class="card-accent green"></div>
+      <div class="card-header">
+        <div class="card-title"><span class="ctag" style="background:var(--green)"></span> Company Compliance Status</div>
+        <div id="comp-summary-badge"></div>
+      </div>
+      <div id="companyTable"></div>
+    </div>
+    <!-- Donut + bar chart -->
     <div style="display:flex;flex-direction:column;gap:14px;">
-
-      <!-- C) PERFORMANCE -->
       <div class="card">
+        <div class="card-accent amber"></div>
         <div class="card-header">
-          <div class="card-title">
-            <span class="card-title-dot" style="background:var(--accent-blue)"></span>
-            C) Performance Variables
-          </div>
+          <div class="card-title"><span class="ctag" style="background:var(--amber)"></span> Compliance Rate</div>
         </div>
-        <div class="perf-row">
-          <div class="perf-icon">📉</div>
-          <div class="perf-info">
-            <div class="perf-name">Emission Reduction</div>
-            <div class="perf-val" style="color:var(--accent-green)">↓ {{ emission_reduction }}%</div>
+        <div class="donut-wrap">
+          <div class="donut-canvas-wrap">
+            <canvas id="complianceDonut"></canvas>
+            <div class="donut-label">
+              <div class="donut-pct" id="donutPct">—</div>
+              <div class="donut-sub">COMPLIANT</div>
+            </div>
           </div>
-          <span class="perf-tag" style="background:rgba(0,229,160,0.1);color:var(--accent-green);">Decrease</span>
-        </div>
-        <div class="perf-row">
-          <div class="perf-icon">💰</div>
-          <div class="perf-info">
-            <div class="perf-name">Economic Savings</div>
-            <div class="perf-val">${{ economic_savings }}M</div>
-          </div>
-          <span class="perf-tag" style="background:rgba(59,130,246,0.1);color:var(--accent-blue);">Cost Save</span>
-        </div>
-        <div class="perf-row">
-          <div class="perf-icon">📊</div>
-          <div class="perf-info">
-            <div class="perf-name">Market Efficiency</div>
-            <div class="perf-val">{{ market_efficiency }}</div>
-          </div>
-          <span class="perf-tag" style="background:rgba(245,158,11,0.1);color:var(--accent-yellow);">Pricing</span>
-        </div>
-        <div class="perf-row">
-          <div class="perf-icon">✅</div>
-          <div class="perf-info">
-            <div class="perf-name">Compliance Rate</div>
-            <div class="perf-val">{{ compliance_rate }}%</div>
-          </div>
+          <div class="legend" id="donutLegend"></div>
         </div>
       </div>
-
-      <!-- D) OUTPUT -->
       <div class="card">
+        <div class="card-accent red"></div>
         <div class="card-header">
-          <div class="card-title">
-            <span class="card-title-dot" style="background:var(--accent-red)"></span>
-            D) Output
-          </div>
+          <div class="card-title"><span class="ctag" style="background:var(--red)"></span> Violations & Fines</div>
         </div>
-        <div class="output-grid">
-          <div class="output-item">
-            <div class="output-label">Final Emissions</div>
-            <div class="output-val">420K<span class="output-unit">t/yr</span></div>
-            <div class="output-sub positive">↓ 1.25% decrease</div>
-          </div>
-          <div class="output-item">
-            <div class="output-label">Credits Sold</div>
-            <div class="output-val">36.5K</div>
-            <div class="output-sub positive">$3,600/yr</div>
-          </div>
-          <div class="output-item">
-            <div class="output-label">Fines & Penalties</div>
-            <div class="output-val">$120K</div>
-            <div class="output-sub negative">3 violators</div>
-          </div>
-          <div class="output-item">
-            <div class="output-label">Air Quality</div>
-            <div class="output-val" style="font-size:14px">{{ air_quality }}</div>
-            <div class="output-sub positive">▲ Improving</div>
-          </div>
-        </div>
+        <div id="violationsPanel"></div>
       </div>
+    </div>
+    <!-- Emissions bar chart -->
+    <div class="card">
+      <div class="card-accent blue"></div>
+      <div class="card-header">
+        <div class="card-title"><span class="ctag" style="background:var(--blue)"></span> Emissions by Company</div>
+      </div>
+      <div class="chart-wrap"><canvas id="companyBarChart"></canvas></div>
+    </div>
+  </div>
+</div>
 
+<!-- ═══════════════════════════ PAGE: INPUTS / CONFIGURE ═══════════════════════════ -->
+<div class="page" id="page-inputs">
+  <div class="info-box">
+    ℹ All changes apply immediately and are saved to localStorage. The dashboard, compliance, and trading pages update automatically when you change values here.
+  </div>
+
+  <!-- A) INPUT -->
+  <div class="card" style="margin-bottom:20px;">
+    <div class="card-accent green"></div>
+    <div class="section-title"><span class="ctag" style="background:var(--green)"></span> A) Input Data</div>
+    <div class="input-grid">
+      <div class="input-group">
+        <label>Emission Volume</label>
+        <input class="inp" type="number" id="inp-emissionVolume" oninput="liveUpdate('emissionVolume', this.value)">
+        <div class="inp-unit">tons CO₂ / day</div>
+      </div>
+      <div class="input-group">
+        <label>Emission Rate</label>
+        <input class="inp" type="number" id="inp-emissionRate" oninput="liveUpdate('emissionRate', this.value)">
+        <div class="inp-unit">tons CO₂ / hour</div>
+      </div>
+      <div class="input-group">
+        <label>Initial Allowances</label>
+        <input class="inp" type="number" id="inp-initialAllowances" oninput="liveUpdate('initialAllowances', this.value)">
+        <div class="inp-unit">permits issued</div>
+      </div>
+      <div class="input-group">
+        <label>Participating Companies</label>
+        <input class="inp" type="number" id="inp-participatingCompanies" oninput="liveUpdate('participatingCompanies', this.value)">
+        <div class="inp-unit">count</div>
+      </div>
+      <div class="input-group">
+        <label>Emission Type</label>
+        <select class="inp" id="inp-emissionType" onchange="liveUpdate('emissionType', this.value)">
+          <option>Gas (CO₂/GHGs)</option>
+          <option>Industrial Mixed</option>
+          <option>Transport</option>
+        </select>
+        <div class="inp-unit">type classification</div>
+      </div>
+      <div class="input-group">
+        <label>Monitoring Frequency</label>
+        <select class="inp" id="inp-monitoring" onchange="liveUpdate('monitoring', this.value)">
+          <option>Real-time</option>
+          <option>Hourly</option>
+          <option>Daily</option>
+          <option>Periodic</option>
+        </select>
+        <div class="inp-unit">data collection frequency</div>
+      </div>
     </div>
   </div>
 
+  <!-- B) OPERATING -->
+  <div class="card" style="margin-bottom:20px;">
+    <div class="card-accent amber"></div>
+    <div class="section-title"><span class="ctag" style="background:var(--amber)"></span> B) Operating Variables</div>
+    <div class="input-grid">
+      <div class="input-group">
+        <label>CO₂ Concentration</label>
+        <input class="inp" type="number" id="inp-co2Pct" step="0.1" oninput="liveUpdate('co2Pct', this.value)">
+        <div class="inp-unit">% in emission stream</div>
+      </div>
+      <div class="input-group">
+        <label>NOx Level</label>
+        <input class="inp" type="number" id="inp-noxPpm" oninput="liveUpdate('noxPpm', this.value)">
+        <div class="inp-unit">ppm</div>
+      </div>
+      <div class="input-group">
+        <label>SO₂ Level</label>
+        <input class="inp" type="number" id="inp-so2Ppm" oninput="liveUpdate('so2Ppm', this.value)">
+        <div class="inp-unit">ppm</div>
+      </div>
+      <div class="input-group">
+        <label>Pressure</label>
+        <input class="inp" type="number" id="inp-pressure" step="0.1" oninput="liveUpdate('pressure', this.value)">
+        <div class="inp-unit">bar</div>
+      </div>
+      <div class="input-group">
+        <label>Cap Limit</label>
+        <input class="inp" type="number" id="inp-capLimit" oninput="liveUpdate('capLimit', this.value)">
+        <div class="inp-unit">tons CO₂ / year</div>
+      </div>
+      <div class="input-group">
+        <label>Carbon Price</label>
+        <input class="inp" type="number" id="inp-carbonPrice" step="0.01" oninput="liveUpdate('carbonPrice', this.value)">
+        <div class="inp-unit">USD / ton CO₂</div>
+      </div>
+      <div class="input-group">
+        <label>Trading Volume</label>
+        <input class="inp" type="number" id="inp-tradingVolume" oninput="liveUpdate('tradingVolume', this.value)">
+        <div class="inp-unit">permits / day</div>
+      </div>
+      <div class="input-group">
+        <label>Compliance Period</label>
+        <select class="inp" id="inp-compliancePeriod" onchange="liveUpdate('compliancePeriod', this.value)">
+          <option>Annual</option>
+          <option>Quarterly</option>
+          <option>Monthly</option>
+        </select>
+        <div class="inp-unit">reporting cycle</div>
+      </div>
+      <div class="input-group">
+        <label>Fine Rate</label>
+        <input class="inp" type="number" id="inp-fineRate" step="0.5" oninput="liveUpdate('fineRate', this.value)">
+        <div class="inp-unit">USD per ton over cap</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Companies -->
+  <div class="card" style="margin-bottom:20px;">
+    <div class="card-accent blue"></div>
+    <div class="section-title"><span class="ctag" style="background:var(--blue)"></span> Company Emission Limits</div>
+    <div style="overflow-x:auto;">
+      <table class="companies-table" id="companiesInputTable"></table>
+    </div>
+  </div>
+
+  <button class="apply-btn" onclick="toast('✓', 'All settings saved!', 'green')">✓ Changes Auto-Saved</button>
 </div>
 
-<!-- FOOTER TICKER -->
-<div class="footer-ticker">
-  <div class="ticker-item">
-    <span class="ticker-label">Emissions</span>
-    <span class="ticker-up">↓ 16.2% Decrease</span>
+<!-- ═══════════════════════════ PAGE: REPORTS ═══════════════════════════ -->
+<div class="page" id="page-reports">
+  <div class="grid-2">
+    <div class="card report-card">
+      <div class="card-accent green"></div>
+      <div class="card-header">
+        <div class="card-title"><span class="ctag" style="background:var(--green)"></span> Emission Summary Report</div>
+      </div>
+      <div class="report-stat-grid" id="reportEmissions"></div>
+    </div>
+    <div class="card report-card">
+      <div class="card-accent blue"></div>
+      <div class="card-header">
+        <div class="card-title"><span class="ctag" style="background:var(--blue)"></span> Financial Summary</div>
+      </div>
+      <div class="report-stat-grid" id="reportFinancial"></div>
+    </div>
+    <div class="card report-card">
+      <div class="card-accent amber"></div>
+      <div class="card-header">
+        <div class="card-title"><span class="ctag" style="background:var(--amber)"></span> Compliance Report</div>
+      </div>
+      <div class="report-stat-grid" id="reportCompliance"></div>
+    </div>
+    <div class="card report-card">
+      <div class="card-accent cyan"></div>
+      <div class="card-header">
+        <div class="card-title"><span class="ctag" style="background:var(--cyan)"></span> System Performance</div>
+      </div>
+      <div class="report-stat-grid" id="reportPerformance"></div>
+    </div>
   </div>
-  <div class="ticker-div"></div>
-  <div class="ticker-item">
-    <span class="ticker-label">PAce Savings</span>
-    <span class="ticker-val">$4.25M Cost Save</span>
-  </div>
-  <div class="ticker-div"></div>
-  <div class="ticker-item">
-    <span class="ticker-label">Market Efficiency</span>
-    <span class="ticker-val">Steady Pricing</span>
-  </div>
-  <div class="ticker-div"></div>
-  <div class="ticker-item">
-    <span class="ticker-label">Performance Metrics</span>
-    <span class="ticker-val">420,350 tons CO₂/year</span>
-  </div>
-  <div class="ticker-div"></div>
-  <div class="ticker-item">
-    <span class="ticker-label">Carbon Credits Sold</span>
-    <span class="ticker-val">36,500 Credits</span>
-  </div>
-  <div class="ticker-div"></div>
-  <div class="ticker-item">
-    <span class="ticker-label">Air Quality</span>
-    <span class="ticker-up">Improving</span>
+  <div class="card">
+    <div class="card-accent red"></div>
+    <div class="card-header">
+      <div class="card-title"><span class="ctag" style="background:var(--red)"></span> Non-Compliance Details</div>
+    </div>
+    <div id="reportNonCompliance"></div>
   </div>
 </div>
 
+<!-- ════════════════════════════════ JAVASCRIPT ════════════════════════════════ -->
 <script>
-// Clock
-function updateClock() {
-  const now = new Date();
-  document.getElementById('clock').textContent = now.toLocaleTimeString('en-US', {hour12: false});
-}
-updateClock();
-setInterval(updateClock, 1000);
+// ╔══════════════════════════════════════════════════════════╗
+// ║                   CENTRAL STATE                         ║
+// ╚══════════════════════════════════════════════════════════╝
+const DEFAULTS = {
+  // A) INPUT
+  emissionVolume: 27500,
+  emissionRate: 1145,
+  initialAllowances: 7500,
+  participatingCompanies: 220,
+  emissionType: 'Gas (CO₂/GHGs)',
+  monitoring: 'Real-time',
 
-// Chart
-const ctx = document.getElementById('emissionsChart').getContext('2d');
-new Chart(ctx, {
-  type: 'line',
-  data: {
-    labels: {{ quarters|safe }},
-    datasets: [
-      {
-        label: 'Final Emissions',
-        data: {{ emissions_data|safe }},
-        borderColor: '#3b82f6',
-        backgroundColor: 'rgba(59,130,246,0.08)',
-        borderWidth: 2.5,
-        pointBackgroundColor: '#3b82f6',
-        pointRadius: 5,
-        pointHoverRadius: 7,
-        fill: true,
-        tension: 0.35,
-      },
-      {
-        label: 'Cap Limit',
-        data: {{ cap_data|safe }},
-        borderColor: '#00e5a0',
-        backgroundColor: 'rgba(0,229,160,0.04)',
-        borderWidth: 2,
-        borderDash: [6,4],
-        pointRadius: 0,
-        fill: true,
-        tension: 0,
+  // B) OPERATING
+  co2Pct: 78.4,
+  noxPpm: 312,
+  so2Ppm: 89,
+  pressure: 2.1,
+  capLimit: 500000,
+  carbonPrice: 34.50,
+  tradingVolume: 82500,
+  compliancePeriod: 'Annual',
+  fineRate: 50,
+
+  // Companies
+  companies: [
+    { name: 'Melco Steel',           emissions: 41200,  limit: 50000 },
+    { name: 'GreenTrans Logistics',  emissions: 68900,  limit: 60000 },
+    { name: 'EnviroPower Inc.',       emissions: 95400,  limit: 80000 },
+    { name: 'Summit Chemical',        emissions: 112000, limit: 100000 },
+    { name: 'Oceanic Shipping',       emissions: 33100,  limit: 40000 },
+    { name: 'Horizon Energy',         emissions: 59200,  limit: 65000 },
+  ],
+
+  // Trading
+  creditsOwned: 36500,
+  tradeLog: [],
+  priceHistory: [28.10, 30.50, 31.20, 29.80, 32.00, 33.40, 34.50],
+
+  // Computed (will be recalculated)
+  finalEmissions: 0,
+  complianceRate: 0,
+  compliantCount: 0,
+  nonCompliantCount: 0,
+  totalFines: 0,
+  economicSavings: 0,
+  emissionReduction: 16.2,
+  airQuality: 'Improved',
+};
+
+let STATE = {};
+
+// ╔══════════════════════════════════════════════════════════╗
+// ║              DATA PERSISTENCE (localStorage)            ║
+// ╚══════════════════════════════════════════════════════════╝
+function saveData() {
+  try {
+    localStorage.setItem('emissionsState', JSON.stringify(STATE));
+  } catch(e) { console.warn('Save failed', e); }
+}
+
+function loadData() {
+  try {
+    const saved = localStorage.getItem('emissionsState');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      STATE = { ...DEFAULTS, ...parsed };
+      // ensure companies array is valid
+      if (!Array.isArray(STATE.companies) || STATE.companies.length === 0) {
+        STATE.companies = [...DEFAULTS.companies];
       }
-    ]
-  },
-  options: {
+      if (!Array.isArray(STATE.tradeLog)) STATE.tradeLog = [];
+      if (!Array.isArray(STATE.priceHistory)) STATE.priceHistory = [...DEFAULTS.priceHistory];
+    } else {
+      STATE = JSON.parse(JSON.stringify(DEFAULTS));
+    }
+  } catch(e) {
+    STATE = JSON.parse(JSON.stringify(DEFAULTS));
+  }
+}
+
+function resetToDefaults() {
+  if (!confirm('Reset all values to defaults?')) return;
+  localStorage.removeItem('emissionsState');
+  STATE = JSON.parse(JSON.stringify(DEFAULTS));
+  computeDerived();
+  render();
+  syncInputFields();
+  toast('↺', 'Reset to default values', 'amber');
+}
+
+// ╔══════════════════════════════════════════════════════════╗
+// ║                 COMPUTED / DERIVED                       ║
+// ╚══════════════════════════════════════════════════════════╝
+function computeDerived() {
+  // Final emissions = sum of all company emissions
+  STATE.finalEmissions = STATE.companies.reduce((s, c) => s + c.emissions, 0);
+
+  // Compliance per company
+  let pass = 0, fail = 0, totalFines = 0;
+  STATE.companies.forEach(c => {
+    c.status = c.emissions <= c.limit ? 'PASS' : 'FAIL';
+    if (c.status === 'PASS') { pass++; }
+    else {
+      fail++;
+      totalFines += (c.emissions - c.limit) * STATE.fineRate;
+    }
+  });
+  STATE.compliantCount = pass;
+  STATE.nonCompliantCount = fail;
+  STATE.complianceRate = Math.round((pass / STATE.companies.length) * 100);
+  STATE.totalFines = totalFines;
+
+  // Economic savings = credits under cap × price
+  const headroom = STATE.capLimit - STATE.finalEmissions;
+  STATE.economicSavings = headroom > 0 ? headroom * STATE.carbonPrice : 0;
+
+  // Emission reduction % (relative to cap)
+  STATE.emissionReduction = STATE.capLimit > 0
+    ? +((1 - STATE.finalEmissions / STATE.capLimit) * 100).toFixed(1)
+    : 0;
+
+  STATE.airQuality = STATE.emissionReduction > 5 ? 'Improved' : STATE.emissionReduction > 0 ? 'Stable' : 'Degraded';
+}
+
+// ╔══════════════════════════════════════════════════════════╗
+// ║                  STATE UPDATE                            ║
+// ╚══════════════════════════════════════════════════════════╝
+function updateState(key, value) {
+  const num = parseFloat(value);
+  STATE[key] = isNaN(num) ? value : num;
+  computeDerived();
+  saveData();
+  render();
+}
+
+function liveUpdate(key, value) {
+  updateState(key, value);
+}
+
+// ╔══════════════════════════════════════════════════════════╗
+// ║                  RENDER FUNCTIONS                        ║
+// ╚══════════════════════════════════════════════════════════╝
+function render() {
+  renderTicker();
+  renderKPIs();
+  renderInputSummary();
+  renderOpVars();
+  renderPerfVars();
+  renderOutput();
+  renderEmissionsChart();
+  renderTradingPage();
+  renderCompliancePage();
+  renderReportsPage();
+}
+
+// ── TICKER ──
+function renderTicker() {
+  const underCap = STATE.finalEmissions < STATE.capLimit;
+  const items = [
+    `<span class="t-label">CARBON PRICE</span> <span class="t-val">$${STATE.carbonPrice.toFixed(2)}</span>`,
+    `<span class="t-label">EMISSIONS</span> <span class="t-val">${fmt(STATE.finalEmissions)}</span> <span class="t-label">t CO₂/yr</span>`,
+    `<span class="t-label">CAP LIMIT</span> <span class="t-val">${fmt(STATE.capLimit)}</span> <span class="t-label">t CO₂/yr</span>`,
+    `<span class="t-label">COMPLIANCE</span> <span class="t-val">${STATE.complianceRate}%</span>`,
+    `<span class="t-label">REDUCTION</span> <span class="${STATE.emissionReduction>=0?'t-up':'t-down'}">${STATE.emissionReduction>=0?'↓':'↑'} ${Math.abs(STATE.emissionReduction)}%</span>`,
+    `<span class="t-label">SAVINGS</span> <span class="t-val">$${fmtM(STATE.economicSavings)}</span>`,
+    `<span class="t-label">FINES</span> <span class="${STATE.totalFines>0?'t-down':'t-up'}">$${fmt(STATE.totalFines)}</span>`,
+    `<span class="t-label">STATUS</span> <span class="${underCap?'t-up':'t-down'}">${underCap?'UNDER CAP':'OVER CAP'}</span>`,
+    `<span class="t-label">CREDITS OWNED</span> <span class="t-val">${fmt(STATE.creditsOwned)}</span>`,
+    `<span class="t-label">AIR QUALITY</span> <span class="t-up">${STATE.airQuality.toUpperCase()}</span>`,
+  ];
+  const html = [...items,...items].map(i=>`<div class="t-item">${i}</div><span class="t-sep">|</span>`).join('');
+  document.getElementById('tickerContent').innerHTML = html;
+}
+
+// ── KPIs ──
+function renderKPIs() {
+  const underCap = STATE.finalEmissions < STATE.capLimit;
+  const pctOfCap = ((STATE.finalEmissions / STATE.capLimit)*100).toFixed(1);
+
+  document.getElementById('kpi-emissions').innerHTML = `${fmt(STATE.finalEmissions)}<span class="kpi-unit">t CO₂/yr</span>`;
+  document.getElementById('kpi-emissions-badge').innerHTML = underCap
+    ? `<span class="kpi-badge badge-green">✓ Under Cap (${pctOfCap}% of limit)</span>`
+    : `<span class="kpi-badge badge-red">⚠ Over Cap by ${fmt(STATE.finalEmissions-STATE.capLimit)} t</span>`;
+
+  document.getElementById('kpi-price').innerHTML = `$${STATE.carbonPrice.toFixed(2)}<span class="kpi-unit">/ton</span>`;
+  const priceDir = STATE.priceHistory.length > 1
+    ? STATE.carbonPrice - STATE.priceHistory[STATE.priceHistory.length-2]
+    : 0;
+  document.getElementById('kpi-price-change').innerHTML =
+    `<span style="font-family:var(--mono);font-size:12px;color:${priceDir>=0?'var(--green)':'var(--red)'}">${priceDir>=0?'▲':'▼'} $${Math.abs(priceDir).toFixed(2)} from last period</span>`;
+
+  document.getElementById('kpi-compliance').innerHTML = `${STATE.complianceRate}<span class="kpi-unit">%</span>`;
+  document.getElementById('kpi-compliance-badge').innerHTML =
+    `<span class="kpi-badge ${STATE.complianceRate>=80?'badge-green':STATE.complianceRate>=50?'badge-amber':'badge-red'}">${STATE.compliantCount} pass · ${STATE.nonCompliantCount} fail</span>`;
+
+  document.getElementById('kpi-fines').innerHTML = `$${fmtK(STATE.totalFines)}`;
+  document.getElementById('kpi-fines-badge').innerHTML =
+    `<span class="kpi-badge ${STATE.totalFines===0?'badge-green':'badge-red'}">${STATE.nonCompliantCount} violator${STATE.nonCompliantCount!==1?'s':''}</span>`;
+}
+
+// ── INPUT SUMMARY ──
+function renderInputSummary() {
+  const rows = [
+    ['Emission Volume', `${fmt(STATE.emissionVolume)} t/day`],
+    ['Emission Rate', `${fmt(STATE.emissionRate)} t/hr`],
+    ['Type / Source', STATE.emissionType],
+    ['Allowances Issued', `${fmt(STATE.initialAllowances)} permits`],
+    ['Companies', STATE.participatingCompanies],
+    ['Monitoring', STATE.monitoring],
+  ];
+  document.getElementById('inputSummary').innerHTML = rows.map(([l,v])=>`
+    <div class="data-row"><span class="data-lbl">${l}</span><span class="data-val">${v}</span></div>`).join('');
+}
+
+// ── OP VARS ──
+function renderOpVars() {
+  const rows = [
+    ['CO₂ Concentration', `${STATE.co2Pct}%`],
+    ['NOx', `${STATE.noxPpm} ppm`],
+    ['SO₂', `${STATE.so2Ppm} ppm`],
+    ['Pressure', `${STATE.pressure} bar`],
+    ['Cap Limit', `${fmt(STATE.capLimit)} t/yr`],
+    ['Carbon Price', `$${STATE.carbonPrice.toFixed(2)}/ton`],
+    ['Trading Volume', `${fmt(STATE.tradingVolume)} prm/day`],
+    ['Compliance Period', STATE.compliancePeriod],
+  ];
+  document.getElementById('opVarsSummary').innerHTML = rows.map(([l,v])=>`
+    <div class="data-row"><span class="data-lbl">${l}</span><span class="data-val">${v}</span></div>`).join('');
+}
+
+// ── PERF VARS ──
+function renderPerfVars() {
+  const col = STATE.emissionReduction >= 0 ? 'var(--green)' : 'var(--red)';
+  const rows = [
+    ['📉','Emission Reduction', `${STATE.emissionReduction >= 0 ? '↓' : '↑'} ${Math.abs(STATE.emissionReduction)}%`, col],
+    ['💰','Economic Savings', `$${fmtM(STATE.economicSavings)}`, 'var(--blue)'],
+    ['📊','Market Efficiency', STATE.emissionReduction > 5 ? 'Stable Pricing' : 'Volatile', 'var(--amber)'],
+    ['✅','Compliance Rate', `${STATE.complianceRate}%`, STATE.complianceRate >= 80 ? 'var(--green)' : 'var(--red)'],
+    ['🌱','Air Quality', STATE.airQuality, 'var(--cyan)'],
+  ];
+  document.getElementById('perfVarsSummary').innerHTML = rows.map(([ic,n,v,c])=>`
+    <div class="perf-row">
+      <div class="perf-icon">${ic}</div>
+      <div class="perf-info"><div class="perf-name">${n}</div><div class="perf-val" style="color:${c}">${v}</div></div>
+    </div>`).join('');
+}
+
+// ── OUTPUT ──
+function renderOutput() {
+  const items = [
+    ['Final Emissions', `${Math.round(STATE.finalEmissions/1000)}K`, `t CO₂/yr`, STATE.emissionReduction >= 0 ? 'positive' : 'negative', `${STATE.emissionReduction >= 0 ? '↓' : '↑'} ${Math.abs(STATE.emissionReduction)}%`, 'var(--green)'],
+    ['Credits Owned', fmt(STATE.creditsOwned), 'credits', 'positive', `$${(STATE.creditsOwned * STATE.carbonPrice).toFixed(0)} value`, 'var(--blue)'],
+    ['Fines & Penalties', `$${fmtK(STATE.totalFines)}`, 'total', STATE.totalFines > 0 ? 'negative' : 'positive', `${STATE.nonCompliantCount} violators`, 'var(--red)'],
+    ['Air Quality', STATE.airQuality, '', 'positive', `Cap headroom: ${fmt(Math.max(0, STATE.capLimit - STATE.finalEmissions))}t`, 'var(--cyan)'],
+  ];
+  document.getElementById('outputGrid').innerHTML = items.map(([lbl,val,unit,cls,sub,c])=>`
+    <div class="output-item">
+      <div class="output-lbl">${lbl}</div>
+      <div class="output-val" style="color:${c}">${val}<span style="font-size:12px;color:var(--text-muted);margin-left:4px;">${unit}</span></div>
+      <div class="output-sub ${cls}">${sub}</div>
+    </div>`).join('');
+}
+
+// ── CHART: EMISSIONS ──
+let emissionsChartInst = null;
+function renderEmissionsChart() {
+  const period = document.getElementById('chartPeriod')?.value || 'quarterly';
+  const labels = period === 'quarterly'
+    ? ['Q1 2024', 'Q2 2024', 'Q3 2024', 'Q4 2024']
+    : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  // Build trend leading to current emissions
+  const base = STATE.finalEmissions * 0.55;
+  const emData = labels.map((_, i) => Math.round(base + (STATE.finalEmissions - base) * (i / (labels.length - 1))));
+  const capData = labels.map(() => STATE.capLimit);
+
+  const ctx = document.getElementById('emissionsChart').getContext('2d');
+  if (emissionsChartInst) emissionsChartInst.destroy();
+  emissionsChartInst = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Final Emissions',
+          data: emData,
+          borderColor: '#3b9eff',
+          backgroundColor: 'rgba(59,158,255,0.07)',
+          borderWidth: 2.5,
+          pointBackgroundColor: '#3b9eff',
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          fill: true,
+          tension: 0.35,
+        },
+        {
+          label: 'Cap Limit',
+          data: capData,
+          borderColor: '#00ffa3',
+          backgroundColor: 'rgba(0,255,163,0.03)',
+          borderWidth: 2,
+          borderDash: [6, 4],
+          pointRadius: 0,
+          fill: true,
+          tension: 0,
+        }
+      ]
+    },
+    options: chartOptions(v => (v/1000) + 'K', 'tons CO₂')
+  });
+}
+
+// ── TRADING PAGE ──
+function renderTradingPage() {
+  const underCap = STATE.finalEmissions < STATE.capLimit;
+  const headroom = STATE.capLimit - STATE.finalEmissions;
+
+  document.getElementById('trading-status-badge').innerHTML = underCap
+    ? `<span class="kpi-badge badge-green">✓ Eligible to Sell</span>`
+    : `<span class="kpi-badge badge-red">⚠ Must Buy Credits</span>`;
+
+  document.getElementById('trading-price-big').textContent = `$${STATE.carbonPrice.toFixed(2)}`;
+  const lastPrice = STATE.priceHistory.length > 1 ? STATE.priceHistory[STATE.priceHistory.length-2] : STATE.carbonPrice;
+  const diff = STATE.carbonPrice - lastPrice;
+  document.getElementById('trading-price-change').innerHTML =
+    `<span style="color:${diff>=0?'var(--green)':'var(--red)'}">${diff>=0?'▲':'▼'} $${Math.abs(diff).toFixed(2)} from last period</span>`;
+
+  const usedPct = Math.min(100, (STATE.creditsOwned / STATE.initialAllowances) * 100);
+  document.getElementById('trading-prog').style.width = usedPct + '%';
+  document.getElementById('trading-prog-left').textContent = fmt(STATE.creditsOwned) + ' owned';
+  document.getElementById('trading-prog-right').textContent = fmt(STATE.initialAllowances) + ' Permits Issued';
+
+  document.getElementById('tradingDetails').innerHTML = [
+    ['Cap Limit', `${fmt(STATE.capLimit)} tons CO₂/yr`],
+    ['Headroom', `${headroom >= 0 ? '+' : ''}${fmt(headroom)} tons`],
+    ['Credits Owned', `${fmt(STATE.creditsOwned)}`],
+    ['Credit Value', `$${fmt(Math.round(STATE.creditsOwned * STATE.carbonPrice))}`],
+    ['Trade Volume', `${fmt(STATE.tradingVolume)} permits/day`],
+    ['Fine Rate', `$${STATE.fineRate}/ton over cap`],
+  ].map(([l,v])=>`<div class="data-row"><span class="data-lbl">${l}</span><span class="data-val">${v}</span></div>`).join('');
+
+  // Sell button state
+  const sellBtn = document.getElementById('sellBtn');
+  sellBtn.disabled = !underCap || STATE.creditsOwned <= 0;
+  sellBtn.title = !underCap ? 'Cannot sell: emissions exceed cap' : STATE.creditsOwned <= 0 ? 'No credits to sell' : '';
+
+  renderTradeLog();
+  renderPriceChart();
+  renderMarketStats();
+}
+
+function renderTradeLog() {
+  const log = STATE.tradeLog.slice().reverse().slice(0, 20);
+  document.getElementById('tradeLog').innerHTML = log.length === 0
+    ? `<div style="color:var(--text-muted);font-family:var(--mono);font-size:10px;padding:8px 0;">No transactions yet</div>`
+    : log.map(t => `<div class="trade-log-item">
+        <span>${t.time} · ${t.action} ${fmt(t.amount)} credits</span>
+        <span class="${t.action==='SOLD'?'tlog-pos':'tlog-neg'}">$${fmt(Math.round(t.value))}</span>
+      </div>`).join('');
+}
+
+// ── PRICE CHART ──
+let priceChartInst = null;
+function renderPriceChart() {
+  const ctx = document.getElementById('priceChart').getContext('2d');
+  if (priceChartInst) priceChartInst.destroy();
+  const labels = STATE.priceHistory.map((_,i) => `P${i+1}`);
+  priceChartInst = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Carbon Price',
+        data: STATE.priceHistory,
+        borderColor: '#00d4ff',
+        backgroundColor: 'rgba(0,212,255,0.07)',
+        borderWidth: 2,
+        pointRadius: 4,
+        pointBackgroundColor: '#00d4ff',
+        fill: true,
+        tension: 0.4,
+      }]
+    },
+    options: chartOptions(v => '$' + v.toFixed(2), '$/ton')
+  });
+}
+
+function renderMarketStats() {
+  const ph = STATE.priceHistory;
+  const avg = ph.reduce((s,v)=>s+v,0)/ph.length;
+  const min = Math.min(...ph), max = Math.max(...ph);
+  document.getElementById('marketStats').innerHTML = [
+    ['Avg Price', `$${avg.toFixed(2)}`],
+    ['Min / Max', `$${min.toFixed(2)} / $${max.toFixed(2)}`],
+    ['Volatility', ((max-min)/avg*100).toFixed(1)+'%'],
+  ].map(([l,v])=>`<div class="data-row"><span class="data-lbl">${l}</span><span class="data-val">${v}</span></div>`).join('');
+}
+
+// ── COMPLIANCE PAGE ──
+let donutInst = null, barInst = null;
+function renderCompliancePage() {
+  // Company table
+  document.getElementById('companyTable').innerHTML = STATE.companies.map(c => {
+    const over = c.emissions - c.limit;
+    const fine = over > 0 ? over * STATE.fineRate : 0;
+    return `<div class="company-row">
+      <div>
+        <div class="company-name">${c.name}</div>
+        <div class="company-emissions">${fmt(c.emissions)} / ${fmt(c.limit)} t CO₂</div>
+      </div>
+      ${fine > 0 ? `<span style="font-family:var(--mono);font-size:10px;color:var(--red)">$${fmt(fine)}</span>` : ''}
+      <span class="status-pill ${c.status === 'PASS' ? 'pill-pass' : 'pill-fail'}">${c.status}</span>
+    </div>`;
+  }).join('');
+
+  document.getElementById('comp-summary-badge').innerHTML =
+    `<span class="kpi-badge badge-${STATE.complianceRate>=80?'green':'red'}">${STATE.complianceRate}% Compliant</span>`;
+
+  // Donut
+  document.getElementById('donutPct').textContent = STATE.complianceRate + '%';
+  document.getElementById('donutLegend').innerHTML = `
+    <div><span class="leg-dot" style="background:var(--green)"></span>${STATE.compliantCount} Compliant</div>
+    <div><span class="leg-dot" style="background:var(--red)"></span>${STATE.nonCompliantCount} Non-Compliant</div>
+  `;
+  const dCtx = document.getElementById('complianceDonut').getContext('2d');
+  if (donutInst) donutInst.destroy();
+  donutInst = new Chart(dCtx, {
+    type: 'doughnut',
+    data: {
+      datasets: [{
+        data: [STATE.compliantCount, STATE.nonCompliantCount],
+        backgroundColor: ['rgba(0,255,163,0.8)', 'rgba(255,77,109,0.8)'],
+        borderWidth: 0,
+        hoverOffset: 4,
+      }]
+    },
+    options: { cutout: '68%', plugins: { legend: { display: false }, tooltip: { enabled: false } }, responsive: true, maintainAspectRatio: false }
+  });
+
+  // Violations
+  const violators = STATE.companies.filter(c => c.status === 'FAIL');
+  document.getElementById('violationsPanel').innerHTML = violators.length === 0
+    ? `<div style="color:var(--green);font-family:var(--mono);font-size:12px;padding:8px 0;">✓ All companies in compliance</div>`
+    : violators.map(c => {
+        const over = c.emissions - c.limit;
+        const fine = over * STATE.fineRate;
+        return `<div class="data-row">
+          <span class="data-lbl">${c.name}</span>
+          <span class="data-val" style="color:var(--red)">+${fmt(over)}t · $${fmt(fine)}</span>
+        </div>`;
+      }).join('');
+
+  // Bar chart
+  const bCtx = document.getElementById('companyBarChart').getContext('2d');
+  if (barInst) barInst.destroy();
+  barInst = new Chart(bCtx, {
+    type: 'bar',
+    data: {
+      labels: STATE.companies.map(c => c.name.split(' ')[0]),
+      datasets: [
+        {
+          label: 'Emissions',
+          data: STATE.companies.map(c => c.emissions),
+          backgroundColor: STATE.companies.map(c => c.status === 'PASS' ? 'rgba(0,255,163,0.6)' : 'rgba(255,77,109,0.6)'),
+          borderRadius: 4,
+        },
+        {
+          label: 'Cap Limit',
+          data: STATE.companies.map(c => c.limit),
+          backgroundColor: 'rgba(255,179,71,0.3)',
+          borderColor: 'rgba(255,179,71,0.7)',
+          borderWidth: 1.5,
+          borderRadius: 4,
+        }
+      ]
+    },
+    options: chartOptions(v => (v/1000).toFixed(0)+'K', 'tons CO₂')
+  });
+}
+
+// ── REPORTS PAGE ──
+function renderReportsPage() {
+  const totalEmOver = STATE.companies.reduce((s,c)=>s+Math.max(0,c.emissions-c.limit),0);
+
+  const statRow = (lbl, val, color='var(--text)') =>
+    `<div class="report-stat"><div class="report-stat-lbl">${lbl}</div><div class="report-stat-val" style="color:${color}">${val}</div></div>`;
+
+  document.getElementById('reportEmissions').innerHTML = [
+    statRow('Final Emissions', `${fmt(STATE.finalEmissions)} t/yr`, 'var(--green)'),
+    statRow('Cap Limit', `${fmt(STATE.capLimit)} t/yr`),
+    statRow('Headroom / Overage', `${STATE.finalEmissions<=STATE.capLimit?'+':''}${fmt(STATE.capLimit-STATE.finalEmissions)} t`,
+      STATE.finalEmissions<=STATE.capLimit?'var(--green)':'var(--red)'),
+    statRow('Emission Reduction', `${STATE.emissionReduction}%`, 'var(--cyan)'),
+  ].join('');
+
+  document.getElementById('reportFinancial').innerHTML = [
+    statRow('Carbon Price', `$${STATE.carbonPrice.toFixed(2)}/ton`),
+    statRow('Credits Value', `$${fmt(Math.round(STATE.creditsOwned*STATE.carbonPrice))}`, 'var(--blue)'),
+    statRow('Economic Savings', `$${fmtM(STATE.economicSavings)}`, 'var(--green)'),
+    statRow('Total Fines', `$${fmt(STATE.totalFines)}`, STATE.totalFines>0?'var(--red)':'var(--green)'),
+  ].join('');
+
+  document.getElementById('reportCompliance').innerHTML = [
+    statRow('Compliance Rate', `${STATE.complianceRate}%`, STATE.complianceRate>=80?'var(--green)':'var(--red)'),
+    statRow('Compliant', `${STATE.compliantCount} companies`, 'var(--green)'),
+    statRow('Non-Compliant', `${STATE.nonCompliantCount} companies`, 'var(--red)'),
+    statRow('Total Overage', `${fmt(totalEmOver)} t/yr`, 'var(--amber)'),
+  ].join('');
+
+  document.getElementById('reportPerformance').innerHTML = [
+    statRow('Monitoring', STATE.monitoring),
+    statRow('Compliance Period', STATE.compliancePeriod),
+    statRow('Air Quality', STATE.airQuality, 'var(--cyan)'),
+    statRow('Trade Volume', `${fmt(STATE.tradingVolume)} permits/day`),
+  ].join('');
+
+  const violators = STATE.companies.filter(c=>c.status==='FAIL');
+  document.getElementById('reportNonCompliance').innerHTML = violators.length === 0
+    ? `<div style="color:var(--green);font-family:var(--mono);font-size:13px;padding:8px;">✓ No violations — all companies within their emission limits.</div>`
+    : `<table style="width:100%;border-collapse:collapse;">
+        <tr>${['Company','Emissions (t)','Limit (t)','Overage (t)','Fine ($)'].map(h=>`<th style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);padding:8px 12px;text-align:left;border-bottom:1px solid var(--border);">${h}</th>`).join('')}</tr>
+        ${violators.map(c=>{
+          const over = c.emissions-c.limit;
+          const fine = over*STATE.fineRate;
+          return `<tr>${[c.name,fmt(c.emissions),fmt(c.limit),`<span style="color:var(--red)">+${fmt(over)}</span>`,`<span style="color:var(--red)">$${fmt(fine)}</span>`].map(v=>`<td style="padding:10px 12px;border-bottom:1px solid var(--border);font-size:13px;">${v}</td>`).join('')}</tr>`;
+        }).join('')}
+      </table>`;
+}
+
+// ═══ INPUT FIELDS SYNC ═══
+function syncInputFields() {
+  const map = {
+    'inp-emissionVolume': 'emissionVolume',
+    'inp-emissionRate': 'emissionRate',
+    'inp-initialAllowances': 'initialAllowances',
+    'inp-participatingCompanies': 'participatingCompanies',
+    'inp-co2Pct': 'co2Pct',
+    'inp-noxPpm': 'noxPpm',
+    'inp-so2Ppm': 'so2Ppm',
+    'inp-pressure': 'pressure',
+    'inp-capLimit': 'capLimit',
+    'inp-carbonPrice': 'carbonPrice',
+    'inp-tradingVolume': 'tradingVolume',
+    'inp-fineRate': 'fineRate',
+  };
+  Object.entries(map).forEach(([id, key]) => {
+    const el = document.getElementById(id);
+    if (el) el.value = STATE[key];
+  });
+
+  setSelect('inp-emissionType', STATE.emissionType);
+  setSelect('inp-monitoring', STATE.monitoring);
+  setSelect('inp-compliancePeriod', STATE.compliancePeriod);
+
+  renderCompaniesInputTable();
+}
+
+function setSelect(id, val) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  for (let opt of el.options) {
+    if (opt.value === val || opt.text === val) { opt.selected = true; break; }
+  }
+}
+
+function renderCompaniesInputTable() {
+  const table = document.getElementById('companiesInputTable');
+  table.innerHTML = `
+    <thead><tr>
+      <th>Company Name</th>
+      <th>Actual Emissions (t/yr)</th>
+      <th>Emission Limit (t/yr)</th>
+      <th>Status</th>
+    </tr></thead>
+    <tbody>
+      ${STATE.companies.map((c, i) => `
+        <tr>
+          <td><input class="inp" type="text" value="${c.name}" oninput="updateCompany(${i},'name',this.value)"></td>
+          <td><input class="inp" type="number" value="${c.emissions}" oninput="updateCompany(${i},'emissions',this.value)"></td>
+          <td><input class="inp" type="number" value="${c.limit}" oninput="updateCompany(${i},'limit',this.value)"></td>
+          <td><span class="status-pill ${c.status==='PASS'?'pill-pass':'pill-fail'}">${c.status||'—'}</span></td>
+        </tr>`).join('')}
+    </tbody>`;
+}
+
+function updateCompany(i, key, val) {
+  if (key === 'name') STATE.companies[i].name = val;
+  else STATE.companies[i][key] = parseFloat(val) || 0;
+  computeDerived();
+  saveData();
+  render();
+  // re-render just the status column in the table
+  const rows = document.querySelectorAll('#companiesInputTable tbody tr');
+  if (rows[i]) {
+    const pill = rows[i].querySelector('.status-pill');
+    if (pill) {
+      pill.textContent = STATE.companies[i].status;
+      pill.className = `status-pill ${STATE.companies[i].status==='PASS'?'pill-pass':'pill-fail'}`;
+    }
+  }
+}
+
+// ═══ TRADING ACTIONS ═══
+function executeSell() {
+  const underCap = STATE.finalEmissions < STATE.capLimit;
+  if (!underCap) { toast('⚠', 'Cannot sell: emissions exceed cap limit', 'red'); return; }
+  const amount = parseInt(document.getElementById('sellAmount').value);
+  if (!amount || amount <= 0) { toast('⚠', 'Enter a valid amount to sell', 'amber'); return; }
+  if (amount > STATE.creditsOwned) { toast('⚠', `Only ${fmt(STATE.creditsOwned)} credits available`, 'amber'); return; }
+
+  const value = amount * STATE.carbonPrice;
+  STATE.creditsOwned -= amount;
+  // Slightly increase price on buy pressure
+  STATE.carbonPrice = +(STATE.carbonPrice + (amount / 100000)).toFixed(2);
+  STATE.priceHistory.push(STATE.carbonPrice);
+  if (STATE.priceHistory.length > 12) STATE.priceHistory.shift();
+
+  const now = new Date();
+  STATE.tradeLog.push({
+    time: now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}),
+    action: 'SOLD',
+    amount,
+    value,
+  });
+
+  document.getElementById('sellAmount').value = '';
+  document.getElementById('trade-result').innerHTML =
+    `<span style="color:var(--green)">✓ Sold ${fmt(amount)} credits for $${fmt(Math.round(value))}</span>`;
+
+  computeDerived(); saveData(); render();
+  toast('✓', `Sold ${fmt(amount)} credits @ $${STATE.carbonPrice.toFixed(2)}`, 'green');
+  setTimeout(()=>document.getElementById('trade-result').innerHTML='', 4000);
+}
+
+function executeBuy() {
+  const amount = parseInt(document.getElementById('sellAmount').value);
+  if (!amount || amount <= 0) { toast('⚠', 'Enter a valid amount to buy', 'amber'); return; }
+
+  const cost = amount * STATE.carbonPrice;
+  STATE.creditsOwned += amount;
+  STATE.carbonPrice = +(STATE.carbonPrice - (amount / 200000)).toFixed(2);
+  STATE.priceHistory.push(STATE.carbonPrice);
+  if (STATE.priceHistory.length > 12) STATE.priceHistory.shift();
+
+  const now = new Date();
+  STATE.tradeLog.push({
+    time: now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}),
+    action: 'BOUGHT',
+    amount,
+    value: cost,
+  });
+
+  document.getElementById('sellAmount').value = '';
+  document.getElementById('trade-result').innerHTML =
+    `<span style="color:var(--blue)">✓ Bought ${fmt(amount)} credits for $${fmt(Math.round(cost))}</span>`;
+
+  computeDerived(); saveData(); render();
+  toast('✓', `Bought ${fmt(amount)} credits @ $${STATE.carbonPrice.toFixed(2)}`, 'blue');
+  setTimeout(()=>document.getElementById('trade-result').innerHTML='', 4000);
+}
+
+// ═══ CHART OPTIONS HELPER ═══
+function chartOptions(tickCallback, yLabel) {
+  return {
     responsive: true,
     maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
     plugins: {
-      legend: {
-        labels: {
-          color: '#94a3b8',
-          font: { family: 'Space Mono', size: 10 },
-          boxWidth: 16,
-        }
-      },
+      legend: { labels: { color: '#4a6580', font: { family: 'IBM Plex Mono', size: 10 }, boxWidth: 14 } },
       tooltip: {
-        backgroundColor: '#1a2235',
-        borderColor: '#1e2d45',
+        backgroundColor: '#111e2e',
+        borderColor: '#1c2d42',
         borderWidth: 1,
-        titleColor: '#e2e8f0',
-        bodyColor: '#94a3b8',
-        titleFont: { family: 'Space Mono', size: 11 },
-        bodyFont: { family: 'Space Mono', size: 11 },
-        callbacks: {
-          label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toLocaleString()} tons CO₂`
-        }
+        titleColor: '#dce8f5',
+        bodyColor: '#7a9ab8',
+        titleFont: { family: 'IBM Plex Mono', size: 11 },
+        bodyFont: { family: 'IBM Plex Mono', size: 11 },
       }
     },
     scales: {
-      x: {
-        grid: { color: 'rgba(30,45,69,0.8)' },
-        ticks: { color: '#64748b', font: { family: 'Space Mono', size: 10 } }
-      },
-      y: {
-        grid: { color: 'rgba(30,45,69,0.8)' },
-        ticks: {
-          color: '#64748b',
-          font: { family: 'Space Mono', size: 10 },
-          callback: v => (v/1000) + 'K'
-        }
-      }
+      x: { grid: { color: 'rgba(28,45,66,0.7)' }, ticks: { color: '#4a6580', font: { family: 'IBM Plex Mono', size: 10 } } },
+      y: { grid: { color: 'rgba(28,45,66,0.7)' }, ticks: { color: '#4a6580', font: { family: 'IBM Plex Mono', size: 10 }, callback: tickCallback } }
     }
-  }
+  };
+}
+
+// ═══ NAVIGATION ═══
+function navigateTo(pageId) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + pageId).classList.add('active');
+  document.querySelector(`[data-page="${pageId}"]`)?.classList.add('active');
+}
+
+// ═══ TOAST ═══
+function toast(icon, msg, type = 'green') {
+  const colors = { green: 'var(--green)', red: 'var(--red)', amber: 'var(--amber)', blue: 'var(--blue)' };
+  const el = document.getElementById('toast');
+  document.getElementById('toastIcon').textContent = icon;
+  document.getElementById('toastMsg').textContent = msg;
+  el.style.borderColor = colors[type] || colors.green;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+// ═══ HELPERS ═══
+function fmt(n) { return Math.round(n).toLocaleString(); }
+function fmtK(n) { return n >= 1000 ? (n/1000).toFixed(0)+'K' : n.toFixed(0); }
+function fmtM(n) { return n >= 1e6 ? (n/1e6).toFixed(2)+'M' : n >= 1000 ? (n/1000).toFixed(0)+'K' : n.toFixed(0); }
+
+// ═══ CLOCK ═══
+function updateClock() {
+  document.getElementById('header-clock').textContent =
+    new Date().toLocaleTimeString('en-US', { hour12: false });
+}
+
+// ═══ INIT ═══
+document.addEventListener('DOMContentLoaded', () => {
+  // Nav bindings
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => navigateTo(btn.dataset.page));
+  });
+
+  // Load data
+  loadData();
+  computeDerived();
+  render();
+  syncInputFields();
+
+  // Clock
+  updateClock();
+  setInterval(updateClock, 1000);
 });
 </script>
 </body>
